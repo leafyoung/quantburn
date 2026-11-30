@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Product kernels generic over `f64` / dual numbers, checked against QuantLib 1.44: `real`, `daycount`, `curves`,
+  `linear_products` (milestone Q1) and `vol_surface`, `vanilla_options` (milestone Q2: FX / EQ / CM options,
+  American CRR tree, swaption, cap / floor, bond option, CDS option, analytic Greeks, implied vol).
+- Exotic product kernels (milestone Q3): `barrier_options` (barrier, digital, binary barrier, PDE check), `mc_products`
+  (discrete Asian, autocall), `ir_exotics` (CMS / capped CMS, Hull-White Bermudan and Jamshidian), `credit_exotics`
+  (Gaussian-copula tranche, nth-to-default), `normal_tools`; `examples/exotic_cost.rs` cost table.
+- Fix: `black_scholes_merton::normal_cdf` left tail now keeps full relative precision (continued-fraction `erfc`;
+  the old trapezoid tail was 3e-4 to 8e-4 relative beyond |z| = 3.5).
+- `crosscheck` models `fx_forward`, `ir_swap`, `swaption`, `fx_option`, `barrier_bsm`, `digital_bsm`, `asian_mc`,
+  `autocall_mc`, `cr_tranche`.
+
 ## 0.1.0 — 2026-10-12
 
 Initial release.

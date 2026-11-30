@@ -5,7 +5,7 @@
 Rust/Burn port of [`../quantorch/torchquantlib`](../quantorch) (the
 Python/PyTorch quant pricing library), converted per-file: one Rust module per
 Python source file, with embedded `#[cfg(test)]` parity tests against Python
-reference values. `cargo test --lib` runs **121 tests**, all green, all within
+reference values. `cargo test --lib` runs **198 tests**, all green, all within
 floating-point tolerance (1e-6 … 1e-14 depending on the module — see the few
 relaxed cases noted in test comments).
 
@@ -61,6 +61,32 @@ tensor ops — nothing here trains models.
 
 - `rng` — deterministic xorshift64* + Box–Muller normal sampler,
   bit-exact parity with the Python harness.
+
+## Product kernels (QuantLib-parity layer)
+
+Not ports of torchquantlib: pricing kernels for the warm-tensor risk engine, written once and generic over
+`real::Real` (`f64` or the forward-mode `real::Dual<N>`, so one evaluation also gives the Greeks). Cases are
+checked against QuantLib 1.44 reference values (`study-warm-tensors/warmrisk/qlref/cases` plus the extra
+values of `study-warm-tensors/reviews/q2-ql-extras.py` and `q3-ql-extras.py`) embedded as test literals; there is no runtime
+dependency on data files. Calendars and schedules stay outside: the `from_dates` constructors take serial
+dates and derive times and accruals once.
+
+| Module | Content | QuantLib reference |
+|---|---|---|
+| `real` | `Real` trait (`exp`, `ln`, `sqrt`, `norm_cdf`), impls for `f64` and `Dual<N>` | none |
+| `daycount` | serial dates, Act/360, Act/365F, 30/360 bond basis, ISO parsing | `DayCounter`, `Date` |
+| `curves` | `ZeroCurve` (linear zero, flat-forward extrapolation), `HazardCurve`, `CurvePair` | `ZeroCurve`, `HazardRateCurve` |
+| `linear_products` | FX forward and future, EQ and CM future, EQ cash, fixed / float legs, swaps, fixed and floating bonds, CDS | `DiscountingFxForwardEngine`, `DiscountingSwapEngine`, `DiscountingBondEngine`, `MidPointCdsEngine` |
+| `vol_surface` | `BlackVarianceSurface` (expiry x strike), `SwaptionVolMatrix` | `BlackVarianceSurface`, `SwaptionVolatilityMatrix` |
+| `vanilla_options` | Black / Bachelier formulas, European FX (Garman-Kohlhagen) / EQ / CM option, American CRR tree, swaption, cap / floor, bond option, CDS option, analytic Greeks, implied vol | `AnalyticEuropeanEngine`, `BinomialVanillaEngine`, `Black/BachelierSwaptionEngine`, `Black/BachelierCapFloorEngine`, `BlackCallableFixedRateBondEngine`, `BlackCdsOptionEngine` |
+| `normal_tools` | Gauss-Hermite nodes for `N(0,1)` (Golub-Welsch), inverse normal CDF (`f64` and dual-carrying `norm_inv`) | `numpy hermegauss` |
+| `barrier_options` | Single barrier (4 types x call/put, rebate), cash / asset-or-nothing digital, smile-slope digital by call spread, binary barrier, PDE knock-out cross-check | `AnalyticBarrierEngine`, `AnalyticEuropeanEngine` (binary payoffs), `AnalyticBinaryBarrierEngine` |
+| `mc_products` | Discrete Asian: geometric analytic (QuantLib convention and curve-consistent), arithmetic MC with geometric control variate, antithetic, CRN, standard error, pathwise duals; autocallable note MC (made up) | `AnalyticDiscreteGeometricAveragePriceAsianEngine`, `MCDiscreteArithmeticAPEngine` |
+| `ir_exotics` | CMS coupon / swap / capped and floored CMS (linear TSR, closed form), one-factor Hull-White Bermudan swaption (state-grid induction), exact HW European (Jamshidian) | `CmsLeg` + `LinearTsrPricer`, `TreeSwaptionEngine(HullWhite)`, `JamshidianSwaptionEngine` |
+| `credit_exotics` | One-factor Gaussian copula: LHP and finite-pool CDO tranche, nth-to-default basket (made up; no QuantLib binding) | none (`SyntheticCDO` + `GaussianLHPLossModel` in C++ only; reference is the `cr_tranche` numpy case) |
+
+`crosscheck` models for these: `fx_forward`, `ir_swap`, `swaption`, `fx_option`, `barrier_bsm`, `digital_bsm`, `asian_mc`, `autocall_mc`, `cr_tranche`.
+Cost of one price per exotic kernel (ap308, release, one thread): `cargo run --release --example exotic_cost`; table in `study-warm-tensors/reviews/q3-report.md`.
 
 ## Not converted (no portable numeric core)
 
@@ -152,7 +178,7 @@ and correctness check output.
 ## Development
 
 ```bash
-cargo test --lib        # 121 embedded parity tests
+cargo test --lib        # 198 embedded tests
 cargo build --examples  # ports of the Python examples/
 ```
 

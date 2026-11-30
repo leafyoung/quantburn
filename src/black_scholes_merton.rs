@@ -2,14 +2,14 @@
 //!
 //! Closed-form scalar math in f64. Also provides the crate-shared
 //! high-accuracy `erf` / `normal_cdf` (double precision: Taylor series for
-//! |x| < 2.5, trapezoid-quadrature erfc tail for larger |x|), used by the other
+//! |x| < 1.6, continued-fraction erfc tail for larger |x|), used by the other
 //! option modules.
 
-/// Error function, double precision (~1e-15). Series for |x| < 2.5,
-/// quadrature erfc tail for larger |x|.
+/// Error function, double precision (~1e-15). Series for |x| < 1.6,
+/// continued-fraction erfc tail for larger |x|.
 pub fn erf(x: f64) -> f64 {
     let sqrt_pi = std::f64::consts::PI.sqrt();
-    if x.abs() < 2.5 {
+    if x.abs() < 1.6 {
         // erf(x) = 2/sqrt(pi) * sum_{n>=0} (-1)^n x^(2n+1) / (n! * (2n+1))
         let x2 = x * x;
         let mut term = x;
@@ -32,26 +32,53 @@ pub fn erf(x: f64) -> f64 {
     }
 }
 
-/// erfc(x) for x >= 2.5 via the substitution
-/// erfc(x) = 2*exp(-x^2)/sqrt(pi) * int_0^inf exp(-2*x*s - s^2) ds,
-/// evaluated with a trapezoid rule (spectrally accurate for this
-/// super-exponentially decaying integrand; ~1e-16 relative).
+/// erfc(x) for x >= 1.6 by the continued fraction
+/// `erfc(x) = exp(-x^2) / sqrt(pi) * 1 / (x + (1/2) / (x + 1 / (x + (3/2) / (x + 2 / (x + ...)))))`,
+/// evaluated forward with the modified Lentz algorithm until the update is below 1e-16 (relative error about 1e-15;
+/// 25 terms at x = 4, 150 at x = 1.6).
+///
+/// This replaces a trapezoid-quadrature evaluation that was only O(h^2) accurate (3e-4 to 8e-4 relative for
+/// 3.5 < |z| < 7), which the barrier tests exposed as 4e-6 price differences against QuantLib.
 fn erfc_tail(x: f64) -> f64 {
-    let h = 0.01;
-    let smax = 30.0 / x;
-    let n = (smax / h).ceil() as usize;
-    let mut sum = 0.0;
-    for k in 0..=n {
-        let s = k as f64 * h;
-        let w = if k == 0 || k == n { 0.5 } else { 1.0 };
-        sum += w * (-2.0 * x * s - s * s).exp();
+    let tiny = 1e-300;
+    let mut f = x;
+    let (mut c, mut d) = (x, 0.0);
+    for k in 1..2000 {
+        let a = 0.5 * k as f64;
+        d = x + a * d;
+        if d == 0.0 {
+            d = tiny;
+        }
+        c = x + a / c;
+        if c == 0.0 {
+            c = tiny;
+        }
+        d = 1.0 / d;
+        let delta = c * d;
+        f *= delta;
+        if (delta - 1.0).abs() < 1e-16 {
+            break;
+        }
     }
-    2.0 * (-x * x).exp() / std::f64::consts::PI.sqrt() * sum * h
+    (-x * x).exp() / (std::f64::consts::PI.sqrt() * f)
 }
 
 /// Standard normal CDF.
+///
+/// Evaluated as `erfc(-x / sqrt(2)) / 2` so the left tail keeps full relative precision (no `1 + erf` cancellation).
 pub fn normal_cdf(x: f64) -> f64 {
-    0.5 * (1.0 + erf(x / std::f64::consts::SQRT_2))
+    0.5 * erfc(-x / std::f64::consts::SQRT_2)
+}
+
+/// Complementary error function `1 - erf(x)` with full relative precision in the right tail.
+pub fn erfc(x: f64) -> f64 {
+    if x >= 1.6 {
+        erfc_tail(x)
+    } else if x <= -1.6 {
+        2.0 - erfc_tail(-x)
+    } else {
+        1.0 - erf(x)
+    }
 }
 
 /// Zero-volatility value: discounted max(forward - strike, 0) style payoff.
@@ -97,7 +124,8 @@ pub fn black_scholes_merton(
         deterministic_option_value(option_type, spot, strike, expiry, rate, dividend)
     } else {
         let sqrt_expiry = expiry.sqrt();
-        let d1 = ((spot / strike).ln() + (rate - dividend + 0.5 * volatility * volatility) * expiry)
+        let d1 = ((spot / strike).ln()
+            + (rate - dividend + 0.5 * volatility * volatility) * expiry)
             / (volatility * sqrt_expiry);
         let d2 = d1 - volatility * sqrt_expiry;
         let nd1 = normal_cdf(d1);
@@ -167,5 +195,31 @@ mod tests {
         assert!((normal_cdf(1.0) - 0.8413447460685429).abs() < 1e-14);
         assert!((normal_cdf(-2.5) - 0.006209665325776132).abs() < 1e-13);
         assert!((normal_cdf(6.0) - 0.9999999990134123).abs() < 1e-12);
+    }
+}
+
+#[cfg(test)]
+mod cdf_tail_tests {
+    use super::normal_cdf;
+
+    /// Reference values from `scipy.stats.norm.cdf` (full double precision), left tail and the series/tail switch.
+    #[test]
+    fn normal_cdf_tail_is_accurate_to_relative_1e_13() {
+        for (x, want) in [
+            (-2.0, 0.022750131948179195),
+            (-3.0, 0.0013498980316300933),
+            (-3.5, 0.00023262907903552504),
+            (-4.0, 3.167124183311986e-05),
+            (-5.0, 2.866515718791933e-07),
+            (-6.0, 9.865876450376946e-10),
+            (-7.0, 1.279812543885835e-12),
+            (-8.0, 6.22096057427174e-16),
+        ] {
+            let got = normal_cdf(x);
+            assert!(
+                ((got - want) / want).abs() < 1e-13,
+                "N({x}) = {got}, want {want}"
+            );
+        }
     }
 }
