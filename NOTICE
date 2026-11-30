@@ -1,0 +1,18 @@
+quantburn
+Copyright 2026 Yang Ye
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party attribution
+
+* torchquantlib (the Python/PyTorch library in the quantorch repository),
+  Apache License 2.0. The ported modules of this crate are derived from it;
+  its licence and notices are retained as required by Apache-2.0 section 4.
+
+* QuantLib, a free/open-source library for quantitative finance
+  (https://www.quantlib.org). QuantLib 1.44 serves as the reference oracle for
+  the QuantLib-parity product kernels, and where a kernel follows a QuantLib
+  engine named in the README its licence terms apply. The QuantLib licence
+  (modified BSD style) is reproduced in LICENSE-QUANTLIB.TXT.
+
+The Apache-2.0 text in LICENSE is copied unchanged from quantorch/LICENSE.
