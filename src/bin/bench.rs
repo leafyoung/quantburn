@@ -16,9 +16,9 @@
 use std::ops::Range;
 use std::time::Instant;
 
-use burn::prelude::*;
 use burn::backend::ndarray::NdArrayDevice;
 use burn::backend::{Autodiff, NdArray};
+use burn::prelude::*;
 
 #[cfg(feature = "vulkan")]
 use burn_wgpu::graphics::Vulkan;
@@ -51,9 +51,7 @@ const NAMES: [&str; 10] = [
 // relative diff is meaningless for outputs near zero — and W3 is relaxed
 // 1e-5 -> 2e-4 (2000 sequential f32 backward-induction steps accumulate
 // GPU-vs-CPU rounding to ~1e-4 relative; 1e-5 is unachievable in f32).
-const TOL: [f64; 10] = [
-    1e-5, 2e-4, 2e-4, 1e-3, 1e-3, 2e-3, 2e-3, 2e-3, 1e-6, 1e-3,
-];
+const TOL: [f64; 10] = [1e-5, 2e-4, 2e-4, 1e-3, 1e-3, 2e-3, 2e-3, 2e-3, 1e-6, 1e-3];
 const DEFAULT_ITERS: usize = 20;
 
 // ---------------------------------------------------------------------------
@@ -169,7 +167,12 @@ fn bsm_call<B: Backend, const D: usize>(
     let sqrt_t = t.sqrt();
     let log_sk = spot.clone().log().sub_scalar(k.ln());
     let d1 = log_sk
-        .add(vol.clone().mul(vol.clone()).mul_scalar(0.5 * t).add_scalar(r * t))
+        .add(
+            vol.clone()
+                .mul(vol.clone())
+                .mul_scalar(0.5 * t)
+                .add_scalar(r * t),
+        )
         .div(vol.clone().mul_scalar(sqrt_t));
     let d2 = d1.clone().sub(vol.mul_scalar(sqrt_t));
     let disc = (-r * t).exp();
@@ -183,8 +186,12 @@ fn bsm_call<B: Backend, const D: usize>(
 
 fn w1<B: Backend>(dev: &B::Device) -> Vec<f64> {
     const N: usize = 200;
-    let spots: Vec<f64> = (0..N).map(|i| 50.0 + 100.0 * i as f64 / (N - 1) as f64).collect();
-    let vols: Vec<f64> = (0..N).map(|i| 0.05 + 0.95 * i as f64 / (N - 1) as f64).collect();
+    let spots: Vec<f64> = (0..N)
+        .map(|i| 50.0 + 100.0 * i as f64 / (N - 1) as f64)
+        .collect();
+    let vols: Vec<f64> = (0..N)
+        .map(|i| 0.05 + 0.95 * i as f64 / (N - 1) as f64)
+        .collect();
     // host-built row-major grid: rows = spots, cols = vols
     let mut sg = Vec::with_capacity(N * N);
     let mut vg = Vec::with_capacity(N * N);
@@ -221,10 +228,7 @@ fn w2<B: Backend>(dev: &B::Device) -> Vec<f64> {
         );
         bsm_call::<B, 1>(s, 100.0, 1.0, vol, 0.05)
     };
-    let prices = price_of_vol(Tensor::from_data(
-        TensorData::new(vols, [N]),
-        dev,
-    ));
+    let prices = price_of_vol(Tensor::from_data(TensorData::new(vols, [N]), dev));
     let mut lo = Tensor::<B, 1>::from_data(
         TensorData::new(vec![B::FloatElem::from_elem(1e-5); N], [N]),
         dev,
@@ -284,7 +288,10 @@ fn w3<B: Backend>(dev: &B::Device) -> Vec<f64> {
         // S_j = S0 * u^(step-j) * d^j  ->  rev[N-step ..= N] * dp[0..=step]
         let st = rev_t
             .clone()
-            .slice([Range { start: N - step, end: N + 1 }])
+            .slice([Range {
+                start: N - step,
+                end: N + 1,
+            }])
             .mul(dp_t.clone().slice([0..len]));
         let ex = st.neg().add_scalar(k).clamp_min(0.0);
         let keep_cont = cont.clone().lower(ex.clone());
@@ -331,8 +338,14 @@ fn gbm_price<B: Backend>(
 }
 
 fn w4<B: Backend>(dev: &B::Device) -> Vec<f64> {
-    let z: Tensor<B, 2> = tensor_from_f32::<B, 2>(&load_f32("mc_euro_normals", 100_000 * 100), [100_000, 100], dev);
-    vec![gbm_price::<B>(&z, 100_000, 100.0, 0.2, 100.0, 0.05, 1.0, dev)]
+    let z: Tensor<B, 2> = tensor_from_f32::<B, 2>(
+        &load_f32("mc_euro_normals", 100_000 * 100),
+        [100_000, 100],
+        dev,
+    );
+    vec![gbm_price::<B>(
+        &z, 100_000, 100.0, 0.2, 100.0, 0.05, 1.0, dev,
+    )]
 }
 
 // ---------------------------------------------------------------------------
@@ -346,8 +359,11 @@ fn w5<B: Backend>(dev: &B::Device) -> Vec<f64> {
     let dt = 1.0 / STEPS as f64;
     let drift = (r - 0.5 * sigma * sigma) * dt;
     let diff = sigma * dt.sqrt();
-    let z: Tensor<B, 2> =
-        tensor_from_f32::<B, 2>(&load_f32("mc_asian_normals", ROWS * STEPS), [ROWS, STEPS], dev);
+    let z: Tensor<B, 2> = tensor_from_f32::<B, 2>(
+        &load_f32("mc_asian_normals", ROWS * STEPS),
+        [ROWS, STEPS],
+        dev,
+    );
     let mut s: Tensor<B, 1> = Tensor::from_data(
         TensorData::new(vec![B::FloatElem::from_elem(s0); ROWS], [ROWS]),
         dev,
@@ -381,8 +397,10 @@ fn w6<B: Backend>(dev: &B::Device) -> Vec<f64> {
         (0.04, 2.0, 0.04, 0.3, -0.7, 100.0, 100.0, 0.05, 1.0);
     let dt = t / STEPS as f64;
     let rho2c = (1.0 - rho * rho).sqrt();
-    let zs: Tensor<B, 2> = tensor_from_f32::<B, 2>(&load_f32("heston_zs", ROWS * STEPS), [ROWS, STEPS], dev);
-    let zv: Tensor<B, 2> = tensor_from_f32::<B, 2>(&load_f32("heston_zv", ROWS * STEPS), [ROWS, STEPS], dev);
+    let zs: Tensor<B, 2> =
+        tensor_from_f32::<B, 2>(&load_f32("heston_zs", ROWS * STEPS), [ROWS, STEPS], dev);
+    let zv: Tensor<B, 2> =
+        tensor_from_f32::<B, 2>(&load_f32("heston_zv", ROWS * STEPS), [ROWS, STEPS], dev);
     let mut v: Tensor<B, 1> = Tensor::from_data(
         TensorData::new(vec![B::FloatElem::from_elem(v0); ROWS], [ROWS]),
         dev,
@@ -399,7 +417,10 @@ fn w6<B: Backend>(dev: &B::Device) -> Vec<f64> {
         log_s = log_s
             .add(v.clone().mul_scalar(-0.5 * dt).add_scalar(r * dt))
             .add(sq.clone().mul(zsj));
-        let dv = v.clone().mul_scalar(-kappa * dt).add_scalar(kappa * theta * dt);
+        let dv = v
+            .clone()
+            .mul_scalar(-kappa * dt)
+            .add_scalar(kappa * theta * dt);
         v = v.add(dv).add(sq.mul(zc).mul_scalar(xi)).clamp_min(0.0);
     }
     let payoff = log_s.exp().sub_scalar(k).clamp_min(0.0);
@@ -424,8 +445,17 @@ fn w7<B: Backend>(dev: &B::Device) -> Vec<f64> {
     );
     for j in 0..STEPS {
         let zj = z.clone().slice([0..ROWS, j..j + 1]).reshape([ROWS]);
-        let dx = x.clone().mul_scalar(-kappa * dt).add_scalar(kappa * theta * dt);
-        let noise = x.clone().clamp_min(0.0).mul_scalar(dt).sqrt().mul(zj).mul_scalar(sigma);
+        let dx = x
+            .clone()
+            .mul_scalar(-kappa * dt)
+            .add_scalar(kappa * theta * dt);
+        let noise = x
+            .clone()
+            .clamp_min(0.0)
+            .mul_scalar(dt)
+            .sqrt()
+            .mul(zj)
+            .mul_scalar(sigma);
         x = x.add(dx).add(noise).clamp_min(0.0);
     }
     let xs = readback(x); // f64 accumulation below
@@ -441,7 +471,11 @@ fn w7<B: Backend>(dev: &B::Device) -> Vec<f64> {
 // ---------------------------------------------------------------------------
 
 fn w8<B: Backend>(dev: &B::Device) -> Vec<f64> {
-    let z: Tensor<B, 2> = tensor_from_f32::<B, 2>(&load_f32("mc_euro_normals", 100_000 * 100), [100_000, 100], dev);
+    let z: Tensor<B, 2> = tensor_from_f32::<B, 2>(
+        &load_f32("mc_euro_normals", 100_000 * 100),
+        [100_000, 100],
+        dev,
+    );
     let h_s = 1e-2 * 100.0;
     let h_v = 1e-4;
     let price = |s0: f64, sigma: f64| gbm_price::<B>(&z, 100_000, s0, sigma, 100.0, 0.05, 1.0, dev);
@@ -507,7 +541,10 @@ impl Lcg {
         let u1 = (self.next_f32() + 1e-7).min(1.0);
         let u2 = self.next_f32();
         let r = (-2.0 * u1.ln()).sqrt();
-        (r * (2.0 * std::f32::consts::PI * u2).cos(), r * (2.0 * std::f32::consts::PI * u2).sin())
+        (
+            r * (2.0 * std::f32::consts::PI * u2).cos(),
+            r * (2.0 * std::f32::consts::PI * u2).sin(),
+        )
     }
 }
 
@@ -529,10 +566,7 @@ fn w10<B: Backend>(dev: &B::Device) -> Vec<f64> {
             .map(|&x| B::FloatElem::from_elem((x as f64) * scale))
             .collect();
         let wt: Tensor<B, 2> = Tensor::from_data(TensorData::new(vals, [fan_in, fan_out]), dev);
-        let wt: Tensor<Autodiff<B>, 2> = Tensor::from_data(
-            wt.into_data(),
-            dev,
-        );
+        let wt: Tensor<Autodiff<B>, 2> = Tensor::from_data(wt.into_data(), dev);
         weights.push(wt.require_grad());
         off += n;
     }
@@ -627,7 +661,10 @@ struct Report {
 }
 impl Report {
     fn dump(&self, path: &str) {
-        let mut s = format!("{{\n  \"backend\": \"{}\",\n  \"mode\": \"{}\"", self.backend, self.mode);
+        let mut s = format!(
+            "{{\n  \"backend\": \"{}\",\n  \"mode\": \"{}\"",
+            self.backend, self.mode
+        );
         for f in &self.fields {
             s.push_str(",\n  ");
             s.push_str(f);

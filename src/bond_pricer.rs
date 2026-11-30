@@ -20,7 +20,7 @@ fn short_rate_tree(initial_rate: f64, count: usize, rate_volatility: f64) -> Vec
     let up = sigma.exp();
     (0..count)
         .map(|n| {
-            let exponents: Vec<i32> = (-((n as i32))..=((n as i32))).step_by(2).collect();
+            let exponents: Vec<i32> = (-(n as i32)..=(n as i32)).step_by(2).collect();
             exponents
                 .into_iter()
                 .map(|e| (initial_rate * up.powi(e)).max(0.0))
@@ -45,8 +45,7 @@ fn embedded_option_bond_lattice(
     let coupon = face_value * coupon_rate;
     let mut continuation = vec![face_value; period_count + 1];
 
-    let exercise_index = exercise_period
-        .map(|p| (p.max(1) as usize).min(period_count));
+    let exercise_index = exercise_period.map(|p| (p.max(1) as usize).min(period_count));
 
     for step in (0..period_count).rev() {
         let expected_next: Vec<f64> = continuation
@@ -118,7 +117,15 @@ pub fn callable_bond(
     call_price: f64,
     call_period: i64,
 ) -> f64 {
-    callable_bond_lattice(face_value, coupon_rate, rate, periods, call_price, call_period, None)
+    callable_bond_lattice(
+        face_value,
+        coupon_rate,
+        rate,
+        periods,
+        call_price,
+        call_period,
+        None,
+    )
 }
 
 pub fn putable_bond_lattice(
@@ -153,7 +160,15 @@ pub fn putable_bond(
     put_price: f64,
     put_period: i64,
 ) -> f64 {
-    putable_bond_lattice(face_value, coupon_rate, rate, periods, put_price, put_period, None)
+    putable_bond_lattice(
+        face_value,
+        coupon_rate,
+        rate,
+        periods,
+        put_price,
+        put_period,
+        None,
+    )
 }
 
 pub fn convertible_bond(
@@ -222,7 +237,8 @@ pub fn convertible_bond_lattice(
     if volatility == 0.0 {
         let growth = ((rate - dividend) * dt).exp();
         let terminal_stock = stock0 * growth.powi(period_count as i32);
-        let mut continuation = vec![face_value.max(conversion_ratio * terminal_stock); period_count + 1];
+        let mut continuation =
+            vec![face_value.max(conversion_ratio * terminal_stock); period_count + 1];
         if let Some(&p) = call_schedule_map.get(&period_count) {
             continuation.iter_mut().for_each(|v| *v = v.min(p));
         }
@@ -452,7 +468,11 @@ mod tests {
 
     #[test]
     fn test_convertible_bond() {
-        assert_close(convertible_bond(100.0, 0.05, 0.05, 4, 2.0, 60.0), 120.0, TOL);
+        assert_close(
+            convertible_bond(100.0, 0.05, 0.05, 4, 2.0, 60.0),
+            120.0,
+            TOL,
+        );
     }
 
     #[test]
@@ -461,8 +481,20 @@ mod tests {
         let puts = [(2usize, 90.0f64)];
         assert_close(
             convertible_bond_lattice(
-                100.0, 0.05, 0.05, 4, 2.0, 60.0, 0.2, Some(0.01), Some(110.0), Some(3),
-                Some(90.0), Some(2), Some(&calls), Some(&puts),
+                100.0,
+                0.05,
+                0.05,
+                4,
+                2.0,
+                60.0,
+                0.2,
+                Some(0.01),
+                Some(110.0),
+                Some(3),
+                Some(90.0),
+                Some(2),
+                Some(&calls),
+                Some(&puts),
             ),
             127.7103299966812,
             TOL,
@@ -475,8 +507,20 @@ mod tests {
         let puts = [(2usize, 90.0f64)];
         assert_close(
             convertible_bond_lattice(
-                100.0, 0.05, 0.05, 4, 2.0, 60.0, 0.0, Some(0.01), Some(110.0), Some(3),
-                Some(90.0), Some(2), Some(&calls), Some(&puts),
+                100.0,
+                0.05,
+                0.05,
+                4,
+                2.0,
+                60.0,
+                0.0,
+                Some(0.01),
+                Some(110.0),
+                Some(3),
+                Some(90.0),
+                Some(2),
+                Some(&calls),
+                Some(&puts),
             ),
             109.07029478458048,
             TOL,

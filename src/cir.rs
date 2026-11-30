@@ -34,7 +34,15 @@ pub fn zero_coupon_yield(kappa: f64, theta: f64, sigma: f64, r0: f64, maturity: 
 /// constructor applies when `2*kappa*theta <= sigma^2`: theta is bumped to
 /// `sigma^2/(2*kappa) + 1e-6`). Normals from `crate::rng::Xorshift64Star`
 /// with `seed` (2003 in tests).
-pub fn simulate(kappa: f64, theta: f64, sigma: f64, r0: f64, t: f64, n: usize, seed: u64) -> Vec<f64> {
+pub fn simulate(
+    kappa: f64,
+    theta: f64,
+    sigma: f64,
+    r0: f64,
+    t: f64,
+    n: usize,
+    seed: u64,
+) -> Vec<f64> {
     // Constructor-time Feller fix (matches __init__ in the Python).
     let mut theta = theta.max(0.0);
     let kappa_c = kappa.max(1e-12);
@@ -117,7 +125,12 @@ mod tests {
         // sigma^2/(2*kappa) + 1e-6, which inflates the stationary variance.
         // Reference (t=1.0) from scripts/gen_cir.py, seed 2003.
         let r = simulate(0.1, 0.1, 0.3, 0.03, 1.0, 4, 2003);
-        let expected = [0.0, 0.21366040800835318, 0.18398263109246554, 0.4683015115614581];
+        let expected = [
+            0.0,
+            0.21366040800835318,
+            0.18398263109246554,
+            0.4683015115614581,
+        ];
         for (got, want) in r.iter().zip(expected) {
             assert!((got - want).abs() < 1e-15, "got={got} want={want}");
         }

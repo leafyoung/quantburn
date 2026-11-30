@@ -11,7 +11,11 @@ fn main() {
     let rates = quantburn::vasicek::simulate(kappa, theta, sigma, r0, 1.0, 1000, 2002);
 
     let head: Vec<String> = rates[..5].iter().map(|r| format!("{r:.6}")).collect();
-    println!("Interest Rates (first 5 of {}): [{}]", rates.len(), head.join(", "));
+    println!(
+        "Interest Rates (first 5 of {}): [{}]",
+        rates.len(),
+        head.join(", ")
+    );
     let mean: f64 = rates.iter().sum::<f64>() / rates.len() as f64;
     let min = rates.iter().cloned().fold(f64::INFINITY, f64::min);
     let max = rates.iter().cloned().fold(f64::NEG_INFINITY, f64::max);

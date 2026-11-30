@@ -101,12 +101,17 @@ pub fn european_option_greeks(
     let n = num_paths as f64;
     let price = discount * s_p / n;
     let delta = discount * (s_pz / n) / (sigma * s0 * sqrt_t);
-    let gamma = discount * (s_pz2 / n - sigma * sqrt_t * s_pz / n)
-        / (sigma * sigma * t * s0 * s0);
+    let gamma = discount * (s_pz2 / n - sigma * sqrt_t * s_pz / n) / (sigma * sigma * t * s0 * s0);
     let vega = discount * s_vega / n;
     let theta = r * price - r * s0 * delta - 0.5 * sigma * sigma * s0 * s0 * gamma;
     let rho = t * (s0 * delta - price);
-    EuropeanGreeks { delta, gamma, vega, theta, rho }
+    EuropeanGreeks {
+        delta,
+        gamma,
+        vega,
+        theta,
+        rho,
+    }
 }
 
 /// Greeks for a digital (cash-or-nothing) call under GBM, with the Dirac
@@ -349,7 +354,9 @@ pub fn basket_option_greeks(
                 }
             }
         }
-        acc.iter().map(|&a| discount * a / num_paths as f64).collect()
+        acc.iter()
+            .map(|&a| discount * a / num_paths as f64)
+            .collect()
     };
 
     // vega pathwise (separate pass): dST_j/dsigma_j = ST_j*(sqrt(T)*z_j - sigma_j*T)
@@ -373,7 +380,10 @@ pub fn basket_option_greeks(
         }
     }
     let delta = pathwise_deltas(0, s0);
-    let vega: Vec<f64> = acc_v.iter().map(|&a| discount * a / num_paths as f64).collect();
+    let vega: Vec<f64> = acc_v
+        .iter()
+        .map(|&a| discount * a / num_paths as f64)
+        .collect();
     let mut gamma = Vec::with_capacity(num_assets);
     for i in 0..num_assets {
         let h_fd = 0.1 * s0[i];
@@ -436,7 +446,10 @@ pub fn asian_option_greeks(
                 acc_v += dst_mean;
             }
         }
-        (discount * acc_d / num_paths as f64, discount * acc_v / num_paths as f64)
+        (
+            discount * acc_d / num_paths as f64,
+            discount * acc_v / num_paths as f64,
+        )
     };
 
     let (delta, vega) = pathwise(s0);
@@ -468,9 +481,17 @@ mod tests {
         // old literals encoded the biased S_T-derivative estimator, e.g.
         // delta 93.97 vs the correct ~0.65)
         assert!(close(g.delta, 0.6499984107108641, TOL), "delta {}", g.delta);
-        assert!(close(g.gamma, 0.02041962761268718, TOL), "gamma {}", g.gamma);
+        assert!(
+            close(g.gamma, 0.02041962761268718, TOL),
+            "gamma {}",
+            g.gamma
+        );
         assert!(close(g.vega, 38.012287272987834, TOL), "vega {}", g.vega);
-        assert!(close(g.theta, -6.8060708622095625, TOL), "theta {}", g.theta);
+        assert!(
+            close(g.theta, -6.8060708622095625, TOL),
+            "theta {}",
+            g.theta
+        );
         assert!(close(g.rho, 54.44290679344252, TOL), "rho {}", g.rho);
     }
 
@@ -481,8 +502,16 @@ mod tests {
         // pathwise-kernel weights; residual kernel bias at eps=2.0 is
         // delta -0.50%, gamma -0.65%, vega +0.63%; the Python default
         // epsilon=1e-4 makes every estimator numerically zero)
-        assert!(close(g.delta, 0.19085986706830554, 1e-6), "delta {}", g.delta);
-        assert!(close(g.gamma, -0.003820124062759267, 1e-6), "gamma {}", g.gamma);
+        assert!(
+            close(g.delta, 0.19085986706830554, 1e-6),
+            "delta {}",
+            g.delta
+        );
+        assert!(
+            close(g.gamma, -0.003820124062759267, 1e-6),
+            "gamma {}",
+            g.gamma
+        );
         assert!(close(g.vega, -6.659989570046656, 1e-6), "vega {}", g.vega);
     }
 
@@ -493,28 +522,69 @@ mod tests {
         // up-and-out case: delta 0.013230, gamma -0.003515, vega -8.649939 —
         // 20k-path CR-FD noise: delta ~±0.014, vega ~±0.7 (bounds below).
         let g = barrier_option_greeks(
-            100.0, 110.0, 130.0, 1.0, 0.05, 0.2, "up-and-out", 20_000, 25, SEED,
+            100.0,
+            110.0,
+            130.0,
+            1.0,
+            0.05,
+            0.2,
+            "up-and-out",
+            20_000,
+            25,
+            SEED,
         )
         .unwrap();
-        assert!(close(g.delta, 0.012873968573007571, TOL), "delta {}", g.delta);
-        assert!(close(g.gamma, -0.0031219729735128023, TOL), "gamma {}", g.gamma);
+        assert!(
+            close(g.delta, 0.012873968573007571, TOL),
+            "delta {}",
+            g.delta
+        );
+        assert!(
+            close(g.gamma, -0.0031219729735128023, TOL),
+            "gamma {}",
+            g.gamma
+        );
         assert!(close(g.vega, -9.353006771532971, TOL), "vega {}", g.vega);
         assert!((g.delta - 0.013230).abs() < 0.02, "delta vs QL {}", g.delta);
-        assert!((g.gamma - (-0.003515)).abs() < 0.004, "gamma vs QL {}", g.gamma);
+        assert!(
+            (g.gamma - (-0.003515)).abs() < 0.004,
+            "gamma vs QL {}",
+            g.gamma
+        );
         assert!((g.vega - (-8.649939)).abs() < 1.2, "vega vs QL {}", g.vega);
 
         let g2 = barrier_option_greeks(
-            100.0, 90.0, 80.0, 1.0, 0.05, 0.2, "down-and-out", 20_000, 25, SEED,
+            100.0,
+            90.0,
+            80.0,
+            1.0,
+            0.05,
+            0.2,
+            "down-and-out",
+            20_000,
+            25,
+            SEED,
         )
         .unwrap();
-        assert!(close(g2.delta, 0.8573157118265389, TOL), "delta {}", g2.delta);
-        assert!(close(g2.gamma, 0.007581427458911279, TOL), "gamma {}", g2.gamma);
+        assert!(
+            close(g2.delta, 0.8573157118265389, TOL),
+            "delta {}",
+            g2.delta
+        );
+        assert!(
+            close(g2.gamma, 0.007581427458911279, TOL),
+            "gamma {}",
+            g2.gamma
+        );
         assert!(close(g2.vega, 17.322591689833008, TOL), "vega {}", g2.vega);
     }
 
     #[test]
     fn barrier_invalid_type() {
-        assert!(barrier_option_greeks(100.0, 110.0, 130.0, 1.0, 0.05, 0.2, "knock-in", 10, 5, SEED).is_err());
+        assert!(barrier_option_greeks(
+            100.0, 110.0, 130.0, 1.0, 0.05, 0.2, "knock-in", 10, 5, SEED
+        )
+        .is_err());
     }
 
     #[test]
@@ -540,10 +610,19 @@ mod tests {
         // pathwise deltas verified vs a 2M-path CR-FD of the price:
         // 0.216095 / 0.167026 / 0.169120 (agreement ~1%)
         let d_ref = [0.216095, 0.167026, 0.169120];
-        let g_exp = [0.003847740989021284, 0.0022404379131475693, 0.0021957731957525078];
+        let g_exp = [
+            0.003847740989021284,
+            0.0022404379131475693,
+            0.0021957731957525078,
+        ];
         let v_exp = [13.063231332595008, 8.643748919136279, 6.997589124725705];
         for j in 0..3 {
-            assert!((delta[j] - d_ref[j]).abs() < 0.004, "delta[{j}] {} vs {}", delta[j], d_ref[j]);
+            assert!(
+                (delta[j] - d_ref[j]).abs() < 0.004,
+                "delta[{j}] {} vs {}",
+                delta[j],
+                d_ref[j]
+            );
             assert!(close(gamma[j], g_exp[j], TOL), "gamma[{j}] {}", gamma[j]);
             assert!(close(vega[j], v_exp[j], TOL), "vega[{j}] {}", vega[j]);
         }
@@ -555,9 +634,17 @@ mod tests {
         // CR-FD reference delta 0.591980 (agreement 0.55%)
         let g = asian_option_greeks(100.0, 100.0, 1.0, 0.05, 0.2, 20_000, 25, SEED);
         assert!(close(g.delta, 0.5887073328616931, TOL), "delta {}", g.delta);
-        assert!(close(g.gamma, 0.028729412145708937, 0.05), "gamma {}", g.gamma);
+        assert!(
+            close(g.gamma, 0.028729412145708937, 0.05),
+            "gamma {}",
+            g.gamma
+        );
         assert!(close(g.vega, 22.393095421957234, TOL), "vega {}", g.vega);
-        assert!((g.delta - 0.591980).abs() < 0.004, "delta vs reference {}", g.delta);
+        assert!(
+            (g.delta - 0.591980).abs() < 0.004,
+            "delta vs reference {}",
+            g.delta
+        );
     }
 
     /// Cholesky sanity: L @ L.T == input.

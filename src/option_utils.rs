@@ -5,7 +5,12 @@
 //! identical: `price_tree[step][downs]`, backward induction over steps).
 
 /// (dt, u, d, p) parameters of the CRR binomial tree.
-pub fn calculate_binomial_tree_params(expiry: f64, volatility: f64, rate: f64, steps: usize) -> (f64, f64, f64, f64) {
+pub fn calculate_binomial_tree_params(
+    expiry: f64,
+    volatility: f64,
+    rate: f64,
+    steps: usize,
+) -> (f64, f64, f64, f64) {
     let dt = expiry / steps as f64;
     if dt <= 0.0 {
         return (dt, 1.0, 1.0, 1.0);
@@ -23,8 +28,14 @@ pub fn calculate_binomial_tree_params(expiry: f64, volatility: f64, rate: f64, s
 /// Payoff of a call/put at terminal (or any) prices.
 pub fn option_payoff(option_type: &str, terminal_prices: &[f64], strike: f64) -> Vec<f64> {
     match option_type {
-        "call" => terminal_prices.iter().map(|&s| (s - strike).max(0.0)).collect(),
-        "put" => terminal_prices.iter().map(|&s| (strike - s).max(0.0)).collect(),
+        "call" => terminal_prices
+            .iter()
+            .map(|&s| (s - strike).max(0.0))
+            .collect(),
+        "put" => terminal_prices
+            .iter()
+            .map(|&s| (strike - s).max(0.0))
+            .collect(),
         _ => panic!("Invalid option type. Use 'call' or 'put'."),
     }
 }
@@ -115,7 +126,8 @@ pub fn price_binomial_tree(
     for step in (0..steps).rev() {
         let can_exercise = exercise_steps.contains(&step);
         for down in 0..=step {
-            let continuation = (p * value_tree[step + 1][down] + (1.0 - p) * value_tree[step + 1][down + 1])
+            let continuation = (p * value_tree[step + 1][down]
+                + (1.0 - p) * value_tree[step + 1][down + 1])
                 * discount;
             if can_exercise {
                 let exercise = if option_type == "call" {
@@ -232,7 +244,8 @@ pub fn price_binomial_tree_drift_centered(
     for step in (0..steps).rev() {
         let can_exercise = exercise_steps.contains(&step);
         for down in 0..=step {
-            let continuation = (pu * value_tree[step + 1][down] + (1.0 - pu) * value_tree[step + 1][down + 1])
+            let continuation = (pu * value_tree[step + 1][down]
+                + (1.0 - pu) * value_tree[step + 1][down + 1])
                 * discount;
             if can_exercise {
                 let exercise = if option_type == "call" {
@@ -308,7 +321,15 @@ mod tests {
     #[test]
     fn bermudan_put_tree() {
         let v = price_binomial_tree(
-            "put", "bermudan", 100.0, 100.0, 1.0, 0.2, 0.05, 10, Some(&[2, 5, 8]),
+            "put",
+            "bermudan",
+            100.0,
+            100.0,
+            1.0,
+            0.2,
+            0.05,
+            10,
+            Some(&[2, 5, 8]),
         );
         assert!((v - 5.856695576439613).abs() < 1e-9);
     }
@@ -363,7 +384,8 @@ mod tests {
         let v = price_binomial_tree_drift_centered(
             "call", "european", 100.0, 90.0, 1.0, 0.0, 0.05, 5, None,
         );
-        let v_default = price_binomial_tree("call", "european", 100.0, 90.0, 1.0, 0.0, 0.05, 5, None);
+        let v_default =
+            price_binomial_tree("call", "european", 100.0, 90.0, 1.0, 0.0, 0.05, 5, None);
         assert!((v - 14.38935179493575).abs() < 1e-12);
         assert_eq!(v, v_default);
     }

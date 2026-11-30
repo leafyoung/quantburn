@@ -27,7 +27,15 @@ pub fn zero_coupon_yield(kappa: f64, theta: f64, sigma: f64, r0: f64, maturity: 
 /// distribution r(T) ~ N(mean, variance), with the Python's special cases
 /// (kappa*T >= 1 collapses the mean to theta; sigma == 0 is deterministic).
 /// Normals come from `crate::rng::Xorshift64Star` with `seed` (2002 in tests).
-pub fn simulate(kappa: f64, theta: f64, sigma: f64, r0: f64, t: f64, n: usize, seed: u64) -> Vec<f64> {
+pub fn simulate(
+    kappa: f64,
+    theta: f64,
+    sigma: f64,
+    r0: f64,
+    t: f64,
+    n: usize,
+    seed: u64,
+) -> Vec<f64> {
     let kappa = kappa.max(0.0);
     let sigma = sigma.max(0.0);
     let mean_reversion = (-kappa * t).exp();

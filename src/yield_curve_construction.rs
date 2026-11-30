@@ -136,10 +136,7 @@ mod tests {
             0.027946096424007316,
         ];
         for (a, e) in actual.iter().zip(&expected) {
-            assert!(
-                (a - e).abs() <= 1e-8,
-                "actual {a} vs expected {e}"
-            );
+            assert!((a - e).abs() <= 1e-8, "actual {a} vs expected {e}");
         }
     }
 }

@@ -10,7 +10,14 @@ fn main() {
     let expiry = 1.0;
     let rate = 0.05;
 
-    let iv = quantburn::letsberational::implied_volatility(market_price, spot, strike, expiry, rate, true)
-        .expect("implied volatility solve");
+    let iv = quantburn::letsberational::implied_volatility(
+        market_price,
+        spot,
+        strike,
+        expiry,
+        rate,
+        true,
+    )
+    .expect("implied volatility solve");
     println!("Implied Volatility: {iv:.6}");
 }

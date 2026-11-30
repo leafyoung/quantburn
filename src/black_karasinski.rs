@@ -30,7 +30,13 @@ pub struct BlackKarasinski {
 
 impl BlackKarasinski {
     pub fn new(a: f64, sigma: f64, r0: f64) -> Self {
-        Self { a, sigma, r0, curve_maturities: None, curve_discount_factors: None }
+        Self {
+            a,
+            sigma,
+            r0,
+            curve_maturities: None,
+            curve_discount_factors: None,
+        }
     }
 
     /// Python `fit_initial_discount_curve`.
@@ -58,8 +64,14 @@ impl BlackKarasinski {
         let bump = 1e-4;
         let t_up = maturity + bump;
         let t_down = (maturity - bump).max(0.0);
-        let log_up = -self.initial_discount_factor(t_up).clamp(1e-12, f64::MAX).ln();
-        let log_down = -self.initial_discount_factor(t_down).clamp(1e-12, f64::MAX).ln();
+        let log_up = -self
+            .initial_discount_factor(t_up)
+            .clamp(1e-12, f64::MAX)
+            .ln();
+        let log_down = -self
+            .initial_discount_factor(t_down)
+            .clamp(1e-12, f64::MAX)
+            .ln();
         (log_up - log_down) / (t_up - t_down).max(1e-12)
     }
 
@@ -67,7 +79,12 @@ impl BlackKarasinski {
     /// exp(log(r0) e^{-a t} + variance(t)/2) over `integration_steps` points
     /// (default 256). When no explicit `r_t` is given and a curve is fitted,
     /// the interpolated discount factor is returned instead.
-    pub fn zero_coupon_bond_price(&self, maturity: f64, r_t: Option<f64>, integration_steps: usize) -> f64 {
+    pub fn zero_coupon_bond_price(
+        &self,
+        maturity: f64,
+        r_t: Option<f64>,
+        integration_steps: usize,
+    ) -> f64 {
         if maturity <= 0.0 {
             return 1.0;
         }
@@ -95,7 +112,12 @@ impl BlackKarasinski {
     }
 
     /// Python `zero_coupon_yield`.
-    pub fn zero_coupon_yield(&self, maturity: f64, r_t: Option<f64>, integration_steps: usize) -> f64 {
+    pub fn zero_coupon_yield(
+        &self,
+        maturity: f64,
+        r_t: Option<f64>,
+        integration_steps: usize,
+    ) -> f64 {
         let price = self.zero_coupon_bond_price(maturity, r_t, integration_steps);
         -price.clamp(1e-12, f64::MAX).ln() / maturity.max(1e-12)
     }

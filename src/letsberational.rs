@@ -60,7 +60,11 @@ pub fn implied_volatility(
     }
 
     let discount_factor = (-rate * expiry).exp();
-    let max_price = if is_call { spot } else { strike * discount_factor };
+    let max_price = if is_call {
+        spot
+    } else {
+        strike * discount_factor
+    };
     if option_price >= max_price {
         return Err("option_price is outside no-arbitrage bounds.".into());
     }

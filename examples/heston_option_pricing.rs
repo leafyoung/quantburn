@@ -24,14 +24,31 @@ fn main() {
     let option_type = "call";
 
     let option_price = quantburn::heston::monte_carlo_option_price(
-        params, s0, k, t, r, option_type, 0.0, 100_000, 200, 2002,
+        params,
+        s0,
+        k,
+        t,
+        r,
+        option_type,
+        0.0,
+        100_000,
+        200,
+        2002,
     );
     println!("The {option_type} option price under the Heston model is: {option_price:.4}");
 
     // Closed-form reference via the characteristic-function (Carr-Madan)
     // pricer, for comparison.
     let cf_price = quantburn::heston::characteristic_function_price(
-        params, s0, k, t, r, option_type, 0.0, 1000.0, 100_000,
+        params,
+        s0,
+        k,
+        t,
+        r,
+        option_type,
+        0.0,
+        1000.0,
+        100_000,
     );
     println!("Characteristic-function price: {cf_price:.4}");
 }

@@ -11,6 +11,8 @@ fn main() {
     let rate = 0.05;
     let steps = 100;
 
-    let price = quantburn::american_option::american_option("call", spot, strike, expiry, volatility, rate, steps);
+    let price = quantburn::american_option::american_option(
+        "call", spot, strike, expiry, volatility, rate, steps,
+    );
     println!("Option Price: {price:.6}");
 }

@@ -62,7 +62,14 @@ pub fn binomial_tree_batch(
     steps: usize,
 ) -> Vec<f64> {
     crate::option_utils::binomial_tree_batch(
-        option_type, option_style, spot, strike, expiry, volatility, rate, steps,
+        option_type,
+        option_style,
+        spot,
+        strike,
+        expiry,
+        volatility,
+        rate,
+        steps,
     )
 }
 
@@ -93,7 +100,15 @@ mod tests {
     fn bermudan_between_euro_and_american() {
         let dates: Vec<usize> = (0..100).step_by(10).collect();
         let berm = price_binomial_tree(
-            "put", "bermudan", 100.0, 100.0, 1.0, 0.2, 0.05, 100, Some(&dates),
+            "put",
+            "bermudan",
+            100.0,
+            100.0,
+            1.0,
+            0.2,
+            0.05,
+            100,
+            Some(&dates),
         );
         assert!((berm - 6.025795352002811).abs() < 1e-11, "berm={berm}");
     }

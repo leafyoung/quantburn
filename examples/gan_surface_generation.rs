@@ -49,9 +49,7 @@ fn main() {
     // One batch of latent noise z ~ N(0, I) and one batch of "real" data,
     // both from the deterministic sampler.
     let latent = rng.normals(BATCH_SIZE * INPUT_DIM);
-    let real: Vec<Vec<f64>> = (0..BATCH_SIZE)
-        .map(|_| rng.normals(OUTPUT_DIM))
-        .collect();
+    let real: Vec<Vec<f64>> = (0..BATCH_SIZE).map(|_| rng.normals(OUTPUT_DIM)).collect();
 
     // Generator forward: Linear -> ReLU -> Linear -> ReLU -> Linear -> Tanh.
     let fake: Vec<Vec<f64>> = (0..BATCH_SIZE)
@@ -67,8 +65,11 @@ fn main() {
     // Linear -> Sigmoid.
     // discriminator_forward returns a scalar logit; sigmoid it as a 1-element
     // slice (the final Linear -> Sigmoid stage of the Python Discriminator).
-    let score =
-        |x: &[f64]| sigmoid(&[discriminator_forward(x, &d_w1, &d_b1, &d_w2, &d_b2, &d_w3, &d_b3)])[0];
+    let score = |x: &[f64]| {
+        sigmoid(&[discriminator_forward(
+            x, &d_w1, &d_b1, &d_w2, &d_b2, &d_w3, &d_b3,
+        )])[0]
+    };
 
     let fake_preds: Vec<f64> = fake.iter().map(|x| score(x)).collect();
     let real_preds: Vec<f64> = real.iter().map(|x| score(x)).collect();
@@ -83,8 +84,14 @@ fn main() {
     let g_loss = bce_loss(&fake_preds, &ones);
 
     println!("Sample generated surface row 0: {:?}", fake[0]);
-    println!("Discriminator on real (mean): {:.6}", real_preds.iter().sum::<f64>() / BATCH_SIZE as f64);
-    println!("Discriminator on fake (mean): {:.6}", fake_preds.iter().sum::<f64>() / BATCH_SIZE as f64);
+    println!(
+        "Discriminator on real (mean): {:.6}",
+        real_preds.iter().sum::<f64>() / BATCH_SIZE as f64
+    );
+    println!(
+        "Discriminator on fake (mean): {:.6}",
+        fake_preds.iter().sum::<f64>() / BATCH_SIZE as f64
+    );
     println!("D loss (real): {d_loss_real:.6}");
     println!("D loss (fake): {d_loss_fake:.6}");
     println!("G loss: {g_loss:.6}");

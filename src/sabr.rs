@@ -131,7 +131,14 @@ pub struct SabrParams {
 
 impl Default for SabrParams {
     fn default() -> Self {
-        Self { alpha: 0.2, beta: 0.5, rho: 0.0, nu: 0.3, f0: 100.0, shift: 0.0 }
+        Self {
+            alpha: 0.2,
+            beta: 0.5,
+            rho: 0.0,
+            nu: 0.3,
+            f0: 100.0,
+            shift: 0.0,
+        }
     }
 }
 
@@ -141,7 +148,13 @@ fn resolve_shift(params: &SabrParams, shift: Option<f64>) -> f64 {
 
 /// Python `_base_forward_from_state`: F0 (or given level), grown by the
 /// cost of carry when a rate is supplied.
-pub fn base_forward(params: &SabrParams, base_level: Option<f64>, expiry: f64, rate: Option<f64>, dividend: f64) -> f64 {
+pub fn base_forward(
+    params: &SabrParams,
+    base_level: Option<f64>,
+    expiry: f64,
+    rate: Option<f64>,
+    dividend: f64,
+) -> f64 {
     let forward = base_level.unwrap_or(params.f0);
     match rate {
         None => forward,
@@ -191,12 +204,15 @@ pub fn hagan_lognormal_implied_volatility(
     let sqrt_term = (1.0 - 2.0 * p.rho * z + z * z).max(EPS).sqrt();
     let x_z = ((sqrt_term + z - p.rho) / (1.0 - p.rho)).max(EPS).ln();
 
-    let log_denominator =
-        1.0 + ((one_minus_beta * one_minus_beta) / 24.0) * log_fk_sq
-            + ((one_minus_beta * one_minus_beta * one_minus_beta * one_minus_beta) / 1920.0) * log_fk_4;
+    let log_denominator = 1.0
+        + ((one_minus_beta * one_minus_beta) / 24.0) * log_fk_sq
+        + ((one_minus_beta * one_minus_beta * one_minus_beta * one_minus_beta) / 1920.0) * log_fk_4;
     let prefactor = p.alpha / (fk_beta * log_denominator).max(EPS);
     let correction = ((one_minus_beta * one_minus_beta) / 24.0)
-        * (p.alpha * p.alpha / (shifted_forward * shifted_strike).powf(one_minus_beta).max(EPS))
+        * (p.alpha * p.alpha
+            / (shifted_forward * shifted_strike)
+                .powf(one_minus_beta)
+                .max(EPS))
         + (p.rho * p.beta * p.nu * p.alpha) / (4.0 * fk_beta.max(EPS))
         + ((2.0 - 3.0 * p.rho * p.rho) / 24.0) * p.nu * p.nu;
 
@@ -237,7 +253,10 @@ pub fn hagan_normal_implied_volatility(
         return atm_normal_implied_volatility(p, shifted_forward.max(EPS), expiry);
     }
 
-    let fk_beta = ((shifted_forward * shifted_strike).max(EPS).powf(0.5 * p.beta)).max(EPS);
+    let fk_beta = ((shifted_forward * shifted_strike)
+        .max(EPS)
+        .powf(0.5 * p.beta))
+    .max(EPS);
     let zeta = (p.nu / p.alpha.max(EPS)) * diff / fk_beta;
     let sqrt_term = (1.0 - 2.0 * p.rho * zeta + zeta * zeta).max(EPS).sqrt();
     let x_zeta = ((sqrt_term + zeta - p.rho) / (1.0 - p.rho)).max(EPS).ln();
@@ -247,7 +266,11 @@ pub fn hagan_normal_implied_volatility(
         / (24.0 * (prod.powf(1.0 - p.beta)).max(EPS))
         + (p.rho * p.beta * p.nu * p.alpha) / (4.0 * (prod.powf(0.5 * (1.0 - p.beta))).max(EPS))
         + ((2.0 - 3.0 * p.rho * p.rho) / 24.0) * p.nu * p.nu;
-    let ratio = if x_zeta.abs() < ATM_TOL { 1.0 } else { diff / x_zeta };
+    let ratio = if x_zeta.abs() < ATM_TOL {
+        1.0
+    } else {
+        diff / x_zeta
+    };
     (p.alpha * ratio * (1.0 + correction * expiry)).max(EPS)
 }
 
@@ -272,7 +295,14 @@ pub fn implied_volatility(
 /// Python `SABR.simulate`: Euler-style SABR sampler for terminal forwards.
 /// Per step draws a block of N spot normals followed by N auxiliary normals
 /// (matching the Python order). Seed 2008 in tests.
-pub fn simulate(p: &SabrParams, s0: Option<f64>, t: f64, n: usize, steps: usize, seed: u64) -> Vec<f64> {
+pub fn simulate(
+    p: &SabrParams,
+    s0: Option<f64>,
+    t: f64,
+    n: usize,
+    steps: usize,
+    seed: u64,
+) -> Vec<f64> {
     let steps = steps.max(1);
     let dt = t / steps as f64;
     let sqrt_dt = dt.sqrt();
@@ -290,7 +320,8 @@ pub fn simulate(p: &SabrParams, s0: Option<f64>, t: f64, n: usize, steps: usize,
             let forward_base = forward[i].max(EPS);
             let diffusion = alpha_t[i] * forward_base.powf(p.beta) * sqrt_dt * z1[i];
             forward[i] = (forward[i] + diffusion).max(EPS);
-            alpha_t[i] = (alpha_t[i] * (-0.5 * p.nu * p.nu * dt + p.nu * sqrt_dt * z_alpha).exp()).max(EPS);
+            alpha_t[i] =
+                (alpha_t[i] * (-0.5 * p.nu * p.nu * dt + p.nu * sqrt_dt * z_alpha).exp()).max(EPS);
         }
     }
     forward
@@ -308,7 +339,10 @@ pub fn option_price(
     shift: Option<f64>,
 ) -> f64 {
     let option_style = option_type.to_ascii_lowercase();
-    assert!(option_style == "call" || option_style == "put", "option_type must be 'call' or 'put'");
+    assert!(
+        option_style == "call" || option_style == "put",
+        "option_type must be 'call' or 'put'"
+    );
     let forward = base_forward(p, None, t, Some(r), q);
     match model.to_ascii_lowercase().as_str() {
         "lognormal" => {
@@ -351,7 +385,10 @@ mod tests {
         let iv_n = implied_volatility(&p, 110.0, 1.0, 0.0, 0.0, "normal", None);
         let iv_n_atm = implied_volatility(&p, 100.0, 1.0, 0.0, 0.0, "normal", None);
         assert!(rel(iv_ln, 0.02452109699988402) < 1e-12, "iv_ln={iv_ln}");
-        assert!(rel(iv_ln_atm, 0.020150083333333332) < 1e-12, "iv_ln_atm={iv_ln_atm}");
+        assert!(
+            rel(iv_ln_atm, 0.020150083333333332) < 1e-12,
+            "iv_ln_atm={iv_ln_atm}"
+        );
         assert!(rel(iv_n, 1.7148575695087824) < 1e-12, "iv_n={iv_n}");
         assert!(rel(iv_n_atm, 2.014975) < 1e-12, "iv_n_atm={iv_n_atm}");
     }
@@ -365,8 +402,14 @@ mod tests {
         let put_ln = option_price(&p, 95.0, 1.0, 0.03, "put", 0.0, "lognormal", None);
         let call_n = option_price(&p, 105.0, 1.0, 0.03, "call", 0.0, "normal", None);
         let shifted = option_price(&p, 0.01, 1.0, 0.0, "call", 0.0, "lognormal", Some(0.05));
-        assert!(rel(call_ln, 0.1890807767303359) < 1e-12, "call_ln={call_ln}");
-        assert!(rel(put_ln, 0.00020839856139982785) < 1e-8, "put_ln={put_ln}");
+        assert!(
+            rel(call_ln, 0.1890807767303359) < 1e-12,
+            "call_ln={call_ln}"
+        );
+        assert!(
+            rel(put_ln, 0.00020839856139982785) < 1e-8,
+            "put_ln={put_ln}"
+        );
         assert!(rel(call_n, 0.04857832011877204) < 1e-12, "call_n={call_n}");
         assert!(rel(shifted, 99.99) < 1e-12, "shifted={shifted}");
     }

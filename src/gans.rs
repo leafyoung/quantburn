@@ -44,7 +44,15 @@ pub fn sigmoid(x: &[f64]) -> Vec<f64> {
 
 /// `Generator` architecture: Linear(in,128) -> ReLU -> Linear(128,256) ->
 /// ReLU -> Linear(256,out) -> Tanh, with caller-supplied weights.
-pub fn generator_forward(x: &[f64], w1: &[Vec<f64>], b1: &[f64], w2: &[Vec<f64>], b2: &[f64], w3: &[Vec<f64>], b3: &[f64]) -> Vec<f64> {
+pub fn generator_forward(
+    x: &[f64],
+    w1: &[Vec<f64>],
+    b1: &[f64],
+    w2: &[Vec<f64>],
+    b2: &[f64],
+    w3: &[Vec<f64>],
+    b3: &[f64],
+) -> Vec<f64> {
     let h1 = relu(&linear(x, w1, b1));
     let h2 = relu(&linear(&h1, w2, b2));
     tanh(&linear(&h2, w3, b3))
@@ -52,7 +60,15 @@ pub fn generator_forward(x: &[f64], w1: &[Vec<f64>], b1: &[f64], w2: &[Vec<f64>]
 
 /// `Discriminator` architecture: Linear(in,256) -> LeakyReLU(0.2) ->
 /// Linear(256,128) -> LeakyReLU(0.2) -> Linear(128,1) -> Sigmoid.
-pub fn discriminator_forward(x: &[f64], w1: &[Vec<f64>], b1: &[f64], w2: &[Vec<f64>], b2: &[f64], w3: &[Vec<f64>], b3: &[f64]) -> f64 {
+pub fn discriminator_forward(
+    x: &[f64],
+    w1: &[Vec<f64>],
+    b1: &[f64],
+    w2: &[Vec<f64>],
+    b2: &[f64],
+    w3: &[Vec<f64>],
+    b3: &[f64],
+) -> f64 {
     let h1 = leaky_relu(&linear(x, w1, b1), 0.2);
     let h2 = leaky_relu(&linear(&h1, w2, b2), 0.2);
     sigmoid(&linear(&h2, w3, b3))[0]

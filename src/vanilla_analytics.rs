@@ -424,20 +424,36 @@ mod tests {
     #[test]
     fn barrier_rebate_flag_ki_invariance() {
         let cases = [
-            (0.25, 130.0, 1.0, 100.0, 125.0, 2.0, R, Q, false, false, false), // up-in put, K > B
-            (0.25, 140.0, 1.0, 100.0, 120.0, 1.0, R, Q, false, false, true),  // up-in call, K > B
-            (0.22, 95.0, 0.8, 100.0, 88.0, 2.0, 0.06, 0.01, true, false, false), // down-in put, K > B
-            (0.25, 110.0, 1.0, 100.0, 85.0, 1.5, R, Q, true, false, true),    // down-in call, K > B
-            (0.25, 90.0, 0.6, 100.0, 112.0, 4.0, 0.03, 0.01, false, false, false), // up-in put, K < B
-            (0.25, 100.0, 0.6, 100.0, 112.0, 4.0, 0.03, 0.01, false, false, true), // up-in call, K < B
-            (0.22, 80.0, 0.8, 100.0, 88.0, 2.0, 0.06, 0.01, true, false, false), // down-in put, K < B
-            (0.25, 80.0, 1.0, 100.0, 85.0, 1.5, R, Q, true, false, true),     // down-in call, K < B
+            (
+                0.25, 130.0, 1.0, 100.0, 125.0, 2.0, R, Q, false, false, false,
+            ), // up-in put, K > B
+            (
+                0.25, 140.0, 1.0, 100.0, 120.0, 1.0, R, Q, false, false, true,
+            ), // up-in call, K > B
+            (
+                0.22, 95.0, 0.8, 100.0, 88.0, 2.0, 0.06, 0.01, true, false, false,
+            ), // down-in put, K > B
+            (0.25, 110.0, 1.0, 100.0, 85.0, 1.5, R, Q, true, false, true), // down-in call, K > B
+            (
+                0.25, 90.0, 0.6, 100.0, 112.0, 4.0, 0.03, 0.01, false, false, false,
+            ), // up-in put, K < B
+            (
+                0.25, 100.0, 0.6, 100.0, 112.0, 4.0, 0.03, 0.01, false, false, true,
+            ), // up-in call, K < B
+            (
+                0.22, 80.0, 0.8, 100.0, 88.0, 2.0, 0.06, 0.01, true, false, false,
+            ), // down-in put, K < B
+            (0.25, 80.0, 1.0, 100.0, 85.0, 1.5, R, Q, true, false, true),  // down-in call, K < B
         ];
         for (vol, k, t, s, bar, reb, r, q, down, _, call) in cases {
             let a = barrier_price_analytic(vol, k, t, s, bar, reb, r, q, down, false, call);
-            let b =
-                barrier_price_analytic_expiry_rebate(vol, k, t, s, bar, reb, r, q, down, false, call);
-            assert_eq!(a, b, "KI invariance failed: vol={vol} k={k} t={t} down={down} call={call}");
+            let b = barrier_price_analytic_expiry_rebate(
+                vol, k, t, s, bar, reb, r, q, down, false, call,
+            );
+            assert_eq!(
+                a, b,
+                "KI invariance failed: vol={vol} k={k} t={t} down={down} call={call}"
+            );
         }
     }
 
@@ -445,7 +461,8 @@ mod tests {
     /// the expiry-rebate variant genuinely moves the KO rebate term.
     #[test]
     fn barrier_rebate_flag_default_unchanged() {
-        let hit = barrier_price_analytic(0.25, 100.0, 1.0, 100.0, 85.0, 3.0, R, Q, true, true, true);
+        let hit =
+            barrier_price_analytic(0.25, 100.0, 1.0, 100.0, 85.0, 3.0, R, Q, true, true, true);
         assert!((hit - 11.475189709298022).abs() < 1e-10);
         let expiry = barrier_price_analytic_expiry_rebate(
             0.25, 100.0, 1.0, 100.0, 85.0, 3.0, R, Q, true, true, true,

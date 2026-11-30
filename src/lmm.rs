@@ -34,7 +34,11 @@ pub struct LMM {
 }
 
 impl LMM {
-    pub fn new(forward_rates: Vec<f64>, volatilities: Vec<f64>, correlations: Vec<Vec<f64>>) -> Self {
+    pub fn new(
+        forward_rates: Vec<f64>,
+        volatilities: Vec<f64>,
+        correlations: Vec<Vec<f64>>,
+    ) -> Self {
         assert_eq!(
             forward_rates.len(),
             volatilities.len(),
@@ -42,11 +46,18 @@ impl LMM {
         );
         let n = forward_rates.len();
         assert_eq!(
-            (correlations.len(), correlations.first().map_or(0, |r| r.len())),
+            (
+                correlations.len(),
+                correlations.first().map_or(0, |r| r.len())
+            ),
             (n, n),
             "correlations_init must be a square matrix matching the number of rates."
         );
-        Self { forward_rates, volatilities, correlation_matrix: correlations }
+        Self {
+            forward_rates,
+            volatilities,
+            correlation_matrix: correlations,
+        }
     }
 
     /// Python `LMM.simulate`: N one-step terminal scenarios at horizon `t`.
@@ -77,7 +88,8 @@ impl LMM {
             let mut row = Vec::with_capacity(num_rates);
             for j in 0..num_rates {
                 let correlated: f64 = (0..num_rates).map(|k| z[k] * chol[j][k]).sum();
-                let scale = if all_nonneg { base_scale } else { 1.0 } * vols[j] * sqrt_t * correlated;
+                let scale =
+                    if all_nonneg { base_scale } else { 1.0 } * vols[j] * sqrt_t * correlated;
                 let value = self.forward_rates[j] + scale;
                 row.push(if all_nonneg { value.max(0.0) } else { value });
             }
@@ -111,7 +123,11 @@ mod tests {
         ];
         for i in 0..3 {
             for j in 0..3 {
-                assert!(rel(l[i][j], expected[i][j]) < 1e-12, "l[{i}][{j}]={}", l[i][j]);
+                assert!(
+                    rel(l[i][j], expected[i][j]) < 1e-12,
+                    "l[{i}][{j}]={}",
+                    l[i][j]
+                );
             }
         }
     }
@@ -131,9 +147,21 @@ mod tests {
         );
         let out = lmm.simulate(1.0, 3, 2006);
         let expected = [
-            [0.039661145010229715, 0.039854038648551325, 0.04403412931163772],
-            [0.035034923857970836, 0.03288614717875651, 0.04410208300180206],
-            [0.03318410437062085, 0.040648702167959086, 0.04815742006517208],
+            [
+                0.039661145010229715,
+                0.039854038648551325,
+                0.04403412931163772,
+            ],
+            [
+                0.035034923857970836,
+                0.03288614717875651,
+                0.04410208300180206,
+            ],
+            [
+                0.03318410437062085,
+                0.040648702167959086,
+                0.04815742006517208,
+            ],
         ];
         for (row, want) in out.iter().zip(expected) {
             for (got, w) in row.iter().zip(want) {

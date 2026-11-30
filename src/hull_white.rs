@@ -32,7 +32,13 @@ pub struct HullWhiteModel {
 
 impl HullWhiteModel {
     pub fn new(a: f64, sigma: f64, r0: f64) -> Self {
-        Self { a, sigma, r0, curve_maturities: None, curve_discount_factors: None }
+        Self {
+            a,
+            sigma,
+            r0,
+            curve_maturities: None,
+            curve_discount_factors: None,
+        }
     }
 
     /// Python `fit_initial_discount_curve`.
@@ -60,8 +66,14 @@ impl HullWhiteModel {
         let bump = 1e-4;
         let t_up = maturity + bump;
         let t_down = (maturity - bump).max(0.0);
-        let log_up = -self.initial_discount_factor(t_up).clamp(1e-12, f64::MAX).ln();
-        let log_down = -self.initial_discount_factor(t_down).clamp(1e-12, f64::MAX).ln();
+        let log_up = -self
+            .initial_discount_factor(t_up)
+            .clamp(1e-12, f64::MAX)
+            .ln();
+        let log_down = -self
+            .initial_discount_factor(t_down)
+            .clamp(1e-12, f64::MAX)
+            .ln();
         (log_up - log_down) / (t_up - t_down).max(1e-12)
     }
 
@@ -96,8 +108,14 @@ impl HullWhiteModel {
         let b_term = (1.0 - (-a * maturity).exp()) / a;
         let market_price = self.initial_discount_factor(maturity);
         let bump = 1e-4;
-        let f0 = (-self.initial_discount_factor(bump).clamp(1e-12, f64::MAX).ln()
-            + self.initial_discount_factor(0.0).clamp(1e-12, f64::MAX).ln())
+        let f0 = (-self
+            .initial_discount_factor(bump)
+            .clamp(1e-12, f64::MAX)
+            .ln()
+            + self
+                .initial_discount_factor(0.0)
+                .clamp(1e-12, f64::MAX)
+                .ln())
             / bump;
         let a_term = market_price * (b_term * f0).exp();
         a_term * (-b_term * short_rate).exp()

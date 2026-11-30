@@ -18,7 +18,15 @@ pub fn american_option(
         panic!("volatility must be positive for american_option.");
     }
     crate::option_utils::price_binomial_tree(
-        option_type, "american", spot, strike, expiry, volatility, rate, steps, None,
+        option_type,
+        "american",
+        spot,
+        strike,
+        expiry,
+        volatility,
+        rate,
+        steps,
+        None,
     )
 }
 
@@ -30,13 +38,19 @@ mod tests {
     #[test]
     fn american_put() {
         // put, S=100 K=100 T=1 vol=0.2 r=0.05, 50 steps
-        assert!((american_option("put", 100.0, 100.0, 1.0, 0.2, 0.05, 50) - 6.073727985724901).abs() < 1e-9);
+        assert!(
+            (american_option("put", 100.0, 100.0, 1.0, 0.2, 0.05, 50) - 6.073727985724901).abs()
+                < 1e-9
+        );
     }
 
     #[test]
     fn american_call() {
         // call, S=100 K=100 T=1 vol=0.2 r=0.05, 50 steps
-        assert!((american_option("call", 100.0, 100.0, 1.0, 0.2, 0.05, 50) - 10.410691540732644).abs() < 1e-9);
+        assert!(
+            (american_option("call", 100.0, 100.0, 1.0, 0.2, 0.05, 50) - 10.410691540732644).abs()
+                < 1e-9
+        );
     }
 
     #[test]

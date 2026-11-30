@@ -53,8 +53,7 @@ pub fn digital_option(
     let mut sum = 0.0;
     for &zi in &z {
         let asset_price = spot
-            * (((rate - 0.5 * volatility * volatility) * expiry
-                + volatility * expiry.sqrt() * zi)
+            * (((rate - 0.5 * volatility * volatility) * expiry + volatility * expiry.sqrt() * zi)
                 .exp());
         let payoff = if (option_type == "call" && asset_price >= strike)
             || (option_type == "put" && asset_price <= strike)
@@ -159,7 +158,11 @@ pub fn barrier_option(
             (strike - price).max(0.0)
         };
         let payoff = if barrier_type.ends_with("out") {
-            if hit { 0.0 } else { vanilla }
+            if hit {
+                0.0
+            } else {
+                vanilla
+            }
         } else if hit {
             vanilla
         } else {
@@ -243,7 +246,17 @@ pub fn lookback_option(
         panic!("Invalid strike type");
     }
     lookback_mc(
-        option_type, spot, strike, expiry, volatility, rate, num_paths, strike_type, seed, 1.0, 1.0,
+        option_type,
+        spot,
+        strike,
+        expiry,
+        volatility,
+        rate,
+        num_paths,
+        strike_type,
+        seed,
+        1.0,
+        1.0,
     )
 }
 
@@ -282,7 +295,17 @@ pub fn lookback_option_continuous(
     let up = (BGK_BETA * volatility * dt.sqrt()).exp();
     let dn = (-BGK_BETA * volatility * dt.sqrt()).exp();
     lookback_mc(
-        option_type, spot, strike, expiry, volatility, rate, num_paths, strike_type, seed, up, dn,
+        option_type,
+        spot,
+        strike,
+        expiry,
+        volatility,
+        rate,
+        num_paths,
+        strike_type,
+        seed,
+        up,
+        dn,
     )
 }
 
@@ -362,7 +385,8 @@ pub fn quanto_option(
     let mut sum = 0.0;
     for _ in 0..num_paths {
         let z1 = rng.next_std_normal();
-        let z2 = correlation * z1 + (1.0 - correlation * correlation).sqrt() * rng.next_std_normal();
+        let z2 =
+            correlation * z1 + (1.0 - correlation * correlation).sqrt() * rng.next_std_normal();
         let asset_price = spot
             * (((foreign_rate - 0.5 * volatility * volatility) * expiry
                 + volatility * expiry.sqrt() * z1)
@@ -448,8 +472,7 @@ impl CurranAsianOption {
         num_steps: usize,
     ) -> f64 {
         validate_parameters(volatility, expiry, None);
-        let adjusted_vol =
-            volatility * ((num_steps + 1) as f64 / (6.0 * num_steps as f64)).sqrt();
+        let adjusted_vol = volatility * ((num_steps + 1) as f64 / (6.0 * num_steps as f64)).sqrt();
 
         if self.average_type == "arithmetic" {
             let d1 = ((spot / strike).ln() + (rate + 0.5 * adjusted_vol * adjusted_vol) * expiry)
@@ -530,7 +553,17 @@ mod tests {
     #[test]
     fn barrier_up_and_out_call() {
         let v = barrier_option(
-            "call", "up-and-out", 100.0, 100.0, 120.0, 1.0, 0.2, 0.05, 500, 50, 1236,
+            "call",
+            "up-and-out",
+            100.0,
+            100.0,
+            120.0,
+            1.0,
+            0.2,
+            0.05,
+            500,
+            50,
+            1236,
         );
         assert!((v - 1.4789899008215022).abs() < 1e-9);
     }
@@ -538,7 +571,17 @@ mod tests {
     #[test]
     fn barrier_down_and_in_put() {
         let v = barrier_option(
-            "put", "down-and-in", 100.0, 100.0, 85.0, 1.0, 0.2, 0.05, 500, 50, 1237,
+            "put",
+            "down-and-in",
+            100.0,
+            100.0,
+            85.0,
+            1.0,
+            0.2,
+            0.05,
+            500,
+            50,
+            1237,
         );
         assert!((v - 4.46778044843966).abs() < 1e-9);
     }
@@ -565,7 +608,8 @@ mod tests {
     fn lookback_continuous_fixed_call() {
         // Reference: scripts/gen_exotics.py lookback_option_continuous,
         // seed 1244 (first seed of the continuous variant).
-        let v = lookback_option_continuous("call", 100.0, 100.0, 0.5, 0.2, 0.05, 200, "fixed", 1244);
+        let v =
+            lookback_option_continuous("call", 100.0, 100.0, 0.5, 0.2, 0.05, 200, "fixed", 1244);
         assert!((v - 11.879877441725975).abs() < 1e-9);
     }
 
@@ -576,7 +620,9 @@ mod tests {
         // S=100 K=100 r=5% q=0 vol=20% T=1 -> 19.16762525733232.
         // BGK-corrected MC lands ~2.4e-3 relative below the golden at this
         // seed (MC noise at 200k paths is of the same order); band 3e-2.
-        let v = lookback_option_continuous("call", 100.0, 100.0, 1.0, 0.2, 0.05, 200_000, "fixed", 1244);
+        let v = lookback_option_continuous(
+            "call", 100.0, 100.0, 1.0, 0.2, 0.05, 200_000, "fixed", 1244,
+        );
         assert!((v - 19.12157821818025).abs() < 1e-9);
         let golden = 19.16762525733232_f64;
         assert!((v - golden).abs() / golden <= 3e-2);
@@ -587,7 +633,8 @@ mod tests {
         // 200k paths, 252 steps, seed 1245. QL golden (same setup, put):
         // 12.339744687432269. Verifies the minimum-deflation direction
         // (min_cont ~ min_disc * e^{-beta*sigma*sqrt(dt)}).
-        let v = lookback_option_continuous("put", 100.0, 100.0, 1.0, 0.2, 0.05, 200_000, "fixed", 1245);
+        let v =
+            lookback_option_continuous("put", 100.0, 100.0, 1.0, 0.2, 0.05, 200_000, "fixed", 1245);
         assert!((v - 12.324399072817435).abs() < 1e-9);
         let golden = 12.339744687432269_f64;
         assert!((v - golden).abs() / golden <= 3e-2);
@@ -600,7 +647,9 @@ mod tests {
         // e^{beta*sigma*sqrt(dt)} ~ 1.00737; the price gap is leveraged
         // through (f*E[M] - K) / (E[M] - K) with E[M] ~ 119, K = 100.
         let d = lookback_option("call", 100.0, 100.0, 1.0, 0.2, 0.05, 200_000, "fixed", 1244);
-        let c = lookback_option_continuous("call", 100.0, 100.0, 1.0, 0.2, 0.05, 200_000, "fixed", 1244);
+        let c = lookback_option_continuous(
+            "call", 100.0, 100.0, 1.0, 0.2, 0.05, 200_000, "fixed", 1244,
+        );
         let ratio = c / d;
         assert!((ratio - 1.0456898499452234).abs() < 1e-9);
         assert!(ratio > 1.03 && ratio < 1.06);
@@ -608,19 +657,43 @@ mod tests {
 
     #[test]
     fn asian_mc_arithmetic() {
-        let v = asian_option("call", 100.0, 100.0, 1.0, 0.2, 0.05, 1000, 50, "arithmetic", 1240);
+        let v = asian_option(
+            "call",
+            100.0,
+            100.0,
+            1.0,
+            0.2,
+            0.05,
+            1000,
+            50,
+            "arithmetic",
+            1240,
+        );
         assert!((v - 5.455662023386994).abs() < 1e-9);
     }
 
     #[test]
     fn asian_mc_geometric() {
-        let v = asian_option("put", 100.0, 100.0, 1.0, 0.2, 0.05, 1000, 50, "geometric", 1241);
+        let v = asian_option(
+            "put",
+            100.0,
+            100.0,
+            1.0,
+            0.2,
+            0.05,
+            1000,
+            50,
+            "geometric",
+            1241,
+        );
         assert!((v - 3.222490145778699).abs() < 1e-9);
     }
 
     #[test]
     fn quanto_call() {
-        let v = quanto_option(100.0, 100.0, 1.0, 0.2, 0.1, 0.3, 0.05, 0.02, 7.8, 1000, 1242);
+        let v = quanto_option(
+            100.0, 100.0, 1.0, 0.2, 0.1, 0.3, 0.05, 0.02, 7.8, 1000, 1242,
+        );
         assert!((v - 70.22137345027403).abs() < 1e-9);
     }
 
@@ -630,7 +703,9 @@ mod tests {
         let weights = vec![0.6, 0.4];
         let vols = vec![0.2, 0.3];
         let corr = vec![vec![1.0, 0.4], vec![0.4, 1.0]];
-        let v = basket_option(&spots, &weights, 75.0, 1.0, &vols, &corr, 0.05, "put", 1000, 1243);
+        let v = basket_option(
+            &spots, &weights, 75.0, 1.0, &vols, &corr, 0.05, "put", 1000, 1243,
+        );
         assert!((v - 2.5309404121395453).abs() < 1e-9);
     }
 

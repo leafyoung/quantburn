@@ -9,7 +9,11 @@ fn main() {
     let time_to_maturity = 1.0;
     let forward_rate = 0.06;
 
-    let price =
-        quantburn::fixed_income_forward::fixed_income_forward(face_value, rate, time_to_maturity, forward_rate);
+    let price = quantburn::fixed_income_forward::fixed_income_forward(
+        face_value,
+        rate,
+        time_to_maturity,
+        forward_rate,
+    );
     println!("Fixed Income Forward Price: {price:.6}");
 }

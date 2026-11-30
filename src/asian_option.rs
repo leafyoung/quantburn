@@ -15,7 +15,9 @@ use crate::exotics;
 const EPSILON: f64 = 1e-8;
 
 fn sampling_times(expiry: f64, steps: usize) -> Vec<f64> {
-    (1..=steps).map(|k| expiry * k as f64 / steps as f64).collect()
+    (1..=steps)
+        .map(|k| expiry * k as f64 / steps as f64)
+        .collect()
 }
 
 fn average_forward_mean(spot: f64, expiry: f64, rate: f64, steps: usize) -> f64 {
@@ -24,7 +26,13 @@ fn average_forward_mean(spot: f64, expiry: f64, rate: f64, steps: usize) -> f64 
     spot * mean
 }
 
-fn discounted_intrinsic(option_type: &str, average_level: f64, strike: f64, expiry: f64, rate: f64) -> f64 {
+fn discounted_intrinsic(
+    option_type: &str,
+    average_level: f64,
+    strike: f64,
+    expiry: f64,
+    rate: f64,
+) -> f64 {
     let payoff = if option_type == "call" {
         (average_level - strike).max(0.0)
     } else {
@@ -148,7 +156,13 @@ impl AsianOption {
         }
     }
 
-    pub fn price(&self, method: &str, num_simulations: usize, num_steps: Option<usize>, seed: u64) -> f64 {
+    pub fn price(
+        &self,
+        method: &str,
+        num_simulations: usize,
+        num_steps: Option<usize>,
+        seed: u64,
+    ) -> f64 {
         if self.option_type != "call" && self.option_type != "put" {
             panic!("Option type must be either 'call' or 'put'.");
         }
@@ -163,11 +177,23 @@ impl AsianOption {
         }
     }
 
-    pub fn monte_carlo_price(&self, num_simulations: usize, num_steps: Option<usize>, seed: u64) -> f64 {
+    pub fn monte_carlo_price(
+        &self,
+        num_simulations: usize,
+        num_steps: Option<usize>,
+        seed: u64,
+    ) -> f64 {
         let steps = num_steps.unwrap_or(self.steps);
         if self.volatility <= 0.0 {
-            let average_level = average_forward_mean(self.underlying, self.expiry, self.rf_rate, steps);
-            return discounted_intrinsic(&self.option_type, average_level, self.strike, self.expiry, self.rf_rate);
+            let average_level =
+                average_forward_mean(self.underlying, self.expiry, self.rf_rate, steps);
+            return discounted_intrinsic(
+                &self.option_type,
+                average_level,
+                self.strike,
+                self.expiry,
+                self.rf_rate,
+            );
         }
         exotics::asian_option(
             &self.option_type,
@@ -186,8 +212,15 @@ impl AsianOption {
     pub fn analytical_approximation_price(&self, steps: Option<usize>) -> f64 {
         let steps = steps.unwrap_or(self.steps);
         if self.volatility <= 0.0 {
-            let average_level = average_forward_mean(self.underlying, self.expiry, self.rf_rate, steps);
-            return discounted_intrinsic(&self.option_type, average_level, self.strike, self.expiry, self.rf_rate);
+            let average_level =
+                average_forward_mean(self.underlying, self.expiry, self.rf_rate, steps);
+            return discounted_intrinsic(
+                &self.option_type,
+                average_level,
+                self.strike,
+                self.expiry,
+                self.rf_rate,
+            );
         }
         if self.averaging_type == "geometric" {
             geometric_asian_price(
@@ -289,7 +322,16 @@ pub fn asian_option(
     if option_type != "call" && option_type != "put" {
         panic!("Option type must be either 'call' or 'put'.");
     }
-    let option = AsianOption::new(spot, strike, expiry, rate, volatility, option_type, average_type, steps);
+    let option = AsianOption::new(
+        spot,
+        strike,
+        expiry,
+        rate,
+        volatility,
+        option_type,
+        average_type,
+        steps,
+    );
     match num_paths {
         None => option.analytical_approximation_price(Some(steps)),
         Some(n) => option.monte_carlo_price(n, Some(steps), seed),
@@ -336,14 +378,34 @@ mod tests {
     #[test]
     fn free_function_entry_points() {
         assert!(
-            (asian_option("call", 100.0, 100.0, 1.0, 0.2, 0.05, 252, "geometric", None, 42)
-                - 5.565508831349255)
+            (asian_option(
+                "call",
+                100.0,
+                100.0,
+                1.0,
+                0.2,
+                0.05,
+                252,
+                "geometric",
+                None,
+                42
+            ) - 5.565508831349255)
                 .abs()
                 < 1e-9
         );
         assert!(
-            (asian_option("call", 100.0, 100.0, 1.0, 0.2, 0.05, 50, "arithmetic", Some(1000), 42)
-                - 5.343075879923734)
+            (asian_option(
+                "call",
+                100.0,
+                100.0,
+                1.0,
+                0.2,
+                0.05,
+                50,
+                "arithmetic",
+                Some(1000),
+                42
+            ) - 5.343075879923734)
                 .abs()
                 < 1e-9
         );

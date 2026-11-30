@@ -14,13 +14,31 @@ fn main() {
     let steps = 100;
 
     let price = quantburn::asian_option::asian_option(
-        "call", spot, strike, expiry, volatility, rate, steps, "arithmetic", None, 42,
+        "call",
+        spot,
+        strike,
+        expiry,
+        volatility,
+        rate,
+        steps,
+        "arithmetic",
+        None,
+        42,
     );
     println!("Option Price: {price:.6}");
 
     // Monte Carlo variant (shared deterministic RNG, seed 42).
     let mc_price = quantburn::asian_option::asian_option(
-        "call", spot, strike, expiry, volatility, rate, steps, "arithmetic", Some(100_000), 42,
+        "call",
+        spot,
+        strike,
+        expiry,
+        volatility,
+        rate,
+        steps,
+        "arithmetic",
+        Some(100_000),
+        42,
     );
     println!("Option Price (Monte Carlo, 100k paths): {mc_price:.6}");
 }

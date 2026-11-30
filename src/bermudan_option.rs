@@ -53,7 +53,16 @@ mod tests {
         // Steps >= steps or negative-equivalent entries are ignored, as in the
         // Python filter 0 <= step < steps.
         let v_full = bermudan_option("put", 100.0, 100.0, 1.0, 0.2, 0.05, 50, &[12, 24, 36]);
-        let v_extra = bermudan_option("put", 100.0, 100.0, 1.0, 0.2, 0.05, 50, &[12, 24, 36, 50, 99]);
+        let v_extra = bermudan_option(
+            "put",
+            100.0,
+            100.0,
+            1.0,
+            0.2,
+            0.05,
+            50,
+            &[12, 24, 36, 50, 99],
+        );
         assert!((v_full - v_extra).abs() < 1e-12);
         // No valid dates -> European value.
         let v_euro = bermudan_option("put", 100.0, 100.0, 1.0, 0.2, 0.05, 50, &[]);

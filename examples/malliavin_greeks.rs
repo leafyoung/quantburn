@@ -7,7 +7,8 @@
 //! sampler, seed 42.
 
 fn main() {
-    let greeks = quantburn::greeks::european_option_greeks(100.0, 100.0, 1.0, 0.05, 0.2, 1_000_000, 42);
+    let greeks =
+        quantburn::greeks::european_option_greeks(100.0, 100.0, 1.0, 0.05, 0.2, 1_000_000, 42);
     println!(
         "Delta: {:.6}\nGamma: {:.6}\nVega: {:.6}\nTheta: {:.6}\nRho: {:.6}",
         greeks.delta, greeks.gamma, greeks.vega, greeks.theta, greeks.rho

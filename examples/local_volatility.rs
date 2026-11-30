@@ -9,8 +9,15 @@
 fn main() {
     let local_vol_func = |_spot: f64, _time: f64| 0.2;
 
-    let terminal_prices =
-        quantburn::dupire_local_volatility::simulate(&local_vol_func, 100.0, 1.0, 1000, 252, 0.05, 2009);
+    let terminal_prices = quantburn::dupire_local_volatility::simulate(
+        &local_vol_func,
+        100.0,
+        1.0,
+        1000,
+        252,
+        0.05,
+        2009,
+    );
     let head: Vec<String> = terminal_prices[..5]
         .iter()
         .map(|p| format!("{p:.6}"))

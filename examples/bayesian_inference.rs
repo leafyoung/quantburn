@@ -8,11 +8,7 @@
 /// Discrete Bayes update: elementwise prior * likelihood, then normalize.
 fn bayesian_update(prior: &[f64], likelihood: &[f64]) -> Vec<f64> {
     assert_eq!(prior.len(), likelihood.len(), "shape mismatch");
-    let mut posterior: Vec<f64> = prior
-        .iter()
-        .zip(likelihood)
-        .map(|(&p, &l)| p * l)
-        .collect();
+    let mut posterior: Vec<f64> = prior.iter().zip(likelihood).map(|(&p, &l)| p * l).collect();
     let total: f64 = posterior.iter().sum();
     for v in &mut posterior {
         *v /= total;
