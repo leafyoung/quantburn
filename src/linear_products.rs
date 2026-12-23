@@ -256,6 +256,49 @@ impl Swap {
     }
 }
 
+/// Payment date of an overnight-indexed coupon: `end` advanced by `lag` business days (`is_business`), the payment lag of
+/// QuantLib's `OvernightIndexedSwap` (`paymentLag` with the payment calendar). `lag = 0` pays on `end`; `end` is assumed to be already adjusted by the schedule.
+pub fn ois_pay_date(end: Serial, lag: u32, is_business: &dyn Fn(Serial) -> bool) -> Serial {
+    let (mut d, mut n) = (end, 0);
+    while n < lag {
+        d += 1;
+        if is_business(d) {
+            n += 1;
+        }
+    }
+    d
+}
+
+/// OIS accrual periods `(start, end, pay)` from the accrual boundary dates `b` (`b.len() - 1` periods) with a payment lag.
+/// A single-payment (bullet) swap, such as a CNY SHIBOR O/N swap that pays once at maturity, is the two-date schedule `[start, maturity]`.
+pub fn ois_periods(b: &[Serial], lag: u32, is_business: &dyn Fn(Serial) -> bool) -> Vec<Period> {
+    b.windows(2)
+        .map(|w| (w[0], w[1], ois_pay_date(w[1], lag, is_business)))
+        .collect()
+}
+
+impl Swap {
+    /// Single-curve OIS swap on `periods` (use [`ois_periods`]): fixed leg `rate * tau * P(pay)` and floating leg
+    /// `(P(start)/P(end) - 1) * P(pay)` (compounded overnight index with every fixing forecast), both paid on the lagged date.
+    /// `side` is +1 payer (pay fixed). Price with [`CurvePair::ois`].
+    pub fn ois(
+        as_of: Serial,
+        notional: f64,
+        fixed_rate: f64,
+        side: f64,
+        periods: &[Period],
+        dc: fn(Serial, Serial) -> f64,
+    ) -> Self {
+        Self {
+            notional,
+            fixed_rate,
+            fixed: FixedLeg::from_dates(as_of, periods, dc),
+            float: FloatLeg::from_dates(as_of, periods, dc, 1.0, 0.0, &|_| None),
+            side,
+        }
+    }
+}
+
 /// Fixed-rate bond. Reference: `FixedRateBond` + `DiscountingBondEngine` (NPV at the evaluation date).
 #[derive(Clone, Debug)]
 pub struct FixedBond {
@@ -1104,5 +1147,87 @@ mod tests {
             5.188614915423386,
             GREEK_TOL,
         );
+    }
+
+    // ---- OIS payment lag ----
+    fn weekday(s: Serial) -> bool {
+        // serial 2 is a Monday, so (s - 2) mod 7 in 0..=4 are weekdays
+        (s - 2).rem_euclid(7) < 5
+    }
+
+    #[test]
+    fn ois_pay_date_skips_weekends() {
+        let fri = 6; // serial 2 = Monday
+        assert_eq!(ois_pay_date(fri, 0, &weekday), fri);
+        assert_eq!(ois_pay_date(fri, 1, &weekday), 9);
+        assert_eq!(ois_pay_date(fri, 2, &weekday), 10);
+    }
+
+    /// Flat continuous zero `z`; year = 365 days, business days = every day (lag in calendar days), Act/365F so the numbers are closed-form.
+    #[test]
+    fn ois_swap_lag_matches_the_closed_form_and_lag_zero_the_unlagged_leg() {
+        let z = 0.03;
+        let c = CurvePair::ois(ZeroCurve::flat(z));
+        let all = |_s: Serial| true;
+        let as_of = 0;
+        let b: Vec<Serial> = vec![0, 365, 730];
+        let rate = 0.031;
+        for lag in [0u32, 2] {
+            let sw = Swap::ois(
+                as_of,
+                1.0e6,
+                rate,
+                1.0,
+                &ois_periods(&b, lag, &all),
+                act365f,
+            );
+            let df = |d: f64| (-z * d / 365.0).exp();
+            let mut want = 0.0;
+            for k in 0..2 {
+                let (s, e, p) = (
+                    365.0 * k as f64,
+                    365.0 * (k as f64 + 1.0),
+                    365.0 * (k as f64 + 1.0) + lag as f64,
+                );
+                want += 1.0e6 * ((df(s) / df(e) - 1.0) - rate * 1.0) * df(p);
+            }
+            assert!(
+                (sw.npv(&c) - want).abs() < 1e-8,
+                "lag {lag}: {} vs {want}",
+                sw.npv(&c)
+            );
+        }
+        // lag 0 reproduces the pre-existing construction (pay = end)
+        let per0 = ois_periods(&b, 0, &all);
+        assert!(per0.iter().all(|p| p.1 == p.2));
+        let old = Swap {
+            notional: 1.0e6,
+            fixed_rate: rate,
+            fixed: FixedLeg::from_dates(as_of, &per0, act365f),
+            float: FloatLeg::from_dates(as_of, &per0, act365f, 1.0, 0.0, &|_| None),
+            side: 1.0,
+        };
+        assert_eq!(
+            old.npv(&c),
+            Swap::ois(as_of, 1.0e6, rate, 1.0, &per0, act365f).npv(&c)
+        );
+        // a lag moves value: flat positive curve discounts the lagged flows less
+        let s0 = Swap::ois(as_of, 1.0e6, rate, 1.0, &per0, act365f).npv(&c);
+        let s2 = Swap::ois(as_of, 1.0e6, rate, 1.0, &ois_periods(&b, 2, &all), act365f).npv(&c);
+        assert!(s0 != s2);
+    }
+
+    /// Bullet (single payment at maturity, lag 0): one period; at the fair rate the swap is worth zero.
+    #[test]
+    fn ois_bullet_single_payment_prices_at_par() {
+        let c = CurvePair::ois(ZeroCurve::flat(0.025));
+        let per = ois_periods(&[0, 730], 0, &|_| true);
+        assert_eq!(per.len(), 1);
+        let probe = Swap::ois(0, 1.0, 0.0, 1.0, &per, act365f);
+        let fair = probe.fair_rate(&c);
+        let sw = Swap::ois(0, 1.0e6, fair, 1.0, &per, act365f);
+        assert!(sw.npv(&c).abs() < 1e-8);
+        // closed form: fair simple rate over two years = (exp(z*T) - 1) / T
+        assert!((fair - ((0.025f64 * 2.0).exp() - 1.0) / 2.0).abs() < 1e-14);
     }
 }

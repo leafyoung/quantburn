@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `linear_products::{ois_pay_date, ois_periods, Swap::ois}`: overnight-indexed swap periods with a payment lag in business
+  days (QuantLib `OvernightIndexedSwap::paymentLag`; both legs pay on the lagged date, floating coupon
+  `(P(start)/P(end) - 1) P(pay)`), including the single-payment (bullet) schedule.
 - `curves::LogLinearDiscountCurve`: discount curve with `ln P` linear in `t` between the nodes (QuantLib
   `PiecewiseLogLinearDiscount` convention), constant zero rate before the first node, constant forward after the last,
   generic over `Real` (dual numbers for node derivatives).
