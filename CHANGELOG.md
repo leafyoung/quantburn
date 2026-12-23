@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `curves::LogLinearDiscountCurve`: discount curve with `ln P` linear in `t` between the nodes (QuantLib
+  `PiecewiseLogLinearDiscount` convention), constant zero rate before the first node, constant forward after the last,
+  generic over `Real` (dual numbers for node derivatives).
 - Product kernels generic over `f64` / dual numbers, checked against QuantLib 1.44: `real`, `daycount`, `curves`,
   `linear_products` (milestone Q1) and `vol_surface`, `vanilla_options` (milestone Q2: FX / EQ / CM options,
   American CRR tree, swaption, cap / floor, bond option, CDS option, analytic Greeks, implied vol).
